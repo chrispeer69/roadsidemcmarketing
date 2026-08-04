@@ -8,6 +8,8 @@ interface FormState {
   email: string
   phone: string
   message: string
+  /** Honeypot — no human sees it, so anything in it came from a script. */
+  website: string
 }
 
 const EMPTY: FormState = {
@@ -17,6 +19,7 @@ const EMPTY: FormState = {
   email: '',
   phone: '',
   message: '',
+  website: '',
 }
 
 type Errors = Partial<Record<keyof FormState, string>>
@@ -109,6 +112,18 @@ export default function InquiryForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="card p-6 md:p-8" aria-label="Inquiry form">
+      {/* Off-screen and hidden from assistive tech: only a bot fills this in. */}
+      <input
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        style={{ position: 'absolute', left: '-9999px' }}
+        value={values.website}
+        onChange={(e) => update('website', e.target.value)}
+      />
+
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           id="field-name"

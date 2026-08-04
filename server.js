@@ -10,6 +10,10 @@
 //
 // Requires INQUIRY_ENDPOINT in the environment. Without it this endpoint fails
 // loudly rather than accepting a lead it cannot deliver.
+//
+// INQUIRY_SECRET is optional. Intake sees these requests without an Origin
+// header -- they come from this server, not a browser -- so when a secret is
+// set on both sides it is what proves they came from here.
 // ──────────────────────────────────────────────────────────────────────────────
 
 import express from 'express'
@@ -22,6 +26,7 @@ const PORT = process.env.PORT || 3000
 const DIST_DIR = join(__dirname, 'dist')
 // Set in Railway. Read at runtime, so a change needs a restart, not a rebuild.
 const INQUIRY_ENDPOINT = process.env.INQUIRY_ENDPOINT
+const INQUIRY_SECRET = process.env.INQUIRY_SECRET
 
 app.disable('x-powered-by')
 app.use(express.json({ limit: '32kb' }))
@@ -56,7 +61,6 @@ function validateInquiry(body) {
   return { errors, clean: { name, company, role, email, phone, message } }
 }
 
-// STUB delivery: log + append to a local JSONL file. Replace for real email/CRM.
 // Leads go to RoadsideMC, which is the system that can actually act on them.
 // This used to append to data/inquiries.jsonl -- Railway's filesystem is
 // ephemeral, so that file did not survive a deploy and the write could fail
@@ -75,7 +79,10 @@ async function deliverInquiry(record) {
   try {
     const res = await fetch(INQUIRY_ENDPOINT, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(INQUIRY_SECRET ? { 'x-inquiry-secret': INQUIRY_SECRET } : {}),
+      },
       body: JSON.stringify({ ...record, source: 'roadsidemc_marketing' }),
       signal: controller.signal,
     })
@@ -100,6 +107,9 @@ app.post('/api/inquiry', async (req, res) => {
 
   const record = {
     ...clean,
+    // Honeypot, forwarded untouched. Intake decides what a filled-in value
+    // means, so the rule lives in one place rather than two.
+    website: typeof req.body?.website === 'string' ? req.body.website : '',
     receivedAt: new Date().toISOString(),
     ip: req.headers['x-forwarded-for'] || req.socket.remoteAddress || null,
     userAgent: req.headers['user-agent'] || null,
