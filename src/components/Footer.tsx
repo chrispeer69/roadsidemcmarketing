@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { NAV_LINKS, CONTACT } from '../data/site'
+import { NAV_LINKS, CONTACT, PORTAL_SIGN_IN, CONSUMER_APP_URL } from '../data/site'
 
 export default function Footer() {
   return (
@@ -30,6 +30,24 @@ export default function Footer() {
                   </a>
                 </li>
               ))}
+            </ul>
+            <ul className="mt-3 space-y-2 border-t border-line-light pt-3">
+              <li>
+                <a
+                  href={PORTAL_SIGN_IN}
+                  className="text-sm text-ink-soft transition-colors hover:text-accent"
+                >
+                  Partner portal
+                </a>
+              </li>
+              <li>
+                <a
+                  href={CONSUMER_APP_URL}
+                  className="text-sm text-ink-soft transition-colors hover:text-accent"
+                >
+                  The ROADSIDE app
+                </a>
+              </li>
             </ul>
           </nav>
 

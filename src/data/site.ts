@@ -1,5 +1,11 @@
 // Central content store. Copy is FINAL and used verbatim — do not rewrite.
 
+// The other two properties. Kept here so a domain change is one edit.
+export const PORTAL_URL = 'https://app.roadsidemc.com'
+export const PORTAL_SIGN_IN = `${PORTAL_URL}/login`
+export const PORTAL_ACCEPT_INVITE = `${PORTAL_URL}/accept-invite`
+export const CONSUMER_APP_URL = 'https://roadsideapp.up.railway.app'
+
 export const NAV_LINKS = [
   { label: 'How It Works', href: '/#how-it-works' },
   { label: 'Coverage', href: '/#coverage' },

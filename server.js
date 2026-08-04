@@ -1,26 +1,27 @@
 // Production server for Railway.
-// Serves the built SPA from /dist and handles the stubbed inquiry endpoint.
+// Serves the built SPA from /dist and forwards inquiries to RoadsideMC.
 //
-// ── INTEGRATION POINT ─────────────────────────────────────────────────────────
-// The POST /api/inquiry handler below is a STUB. It validates input, logs it, and
-// appends it to data/inquiries.jsonl. To wire up real email/CRM delivery later,
-// replace the body of `deliverInquiry()` with your provider call, e.g.:
-//   - Email:  SendGrid / Postmark / AWS SES  (send to sales inbox)
-//   - CRM:    HubSpot / Salesforce / Pipedrive create-contact + create-deal
-//   - Slack:  incoming webhook to a #leads channel
-// Keep the validation and response contract intact so the frontend needs no change.
+// ── LEAD INTAKE ───────────────────────────────────────────────────────────────
+// POST /api/inquiry validates the form and forwards it to the RoadsideMC intake
+// function, where it becomes a row in partner_leads and appears under
+// Admin -> Leads. From there it converts into a partner with their first user
+// invited, so the path from "a dealership enquired" to "their book is loaded"
+// is unbroken.
+//
+// Requires INQUIRY_ENDPOINT in the environment. Without it this endpoint fails
+// loudly rather than accepting a lead it cannot deliver.
 // ──────────────────────────────────────────────────────────────────────────────
 
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { appendFile, mkdir } from 'node:fs/promises'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 3000
 const DIST_DIR = join(__dirname, 'dist')
-const DATA_DIR = join(__dirname, 'data')
+// Set in Railway. Read at runtime, so a change needs a restart, not a rebuild.
+const INQUIRY_ENDPOINT = process.env.INQUIRY_ENDPOINT
 
 app.disable('x-powered-by')
 app.use(express.json({ limit: '32kb' }))
@@ -56,14 +57,38 @@ function validateInquiry(body) {
 }
 
 // STUB delivery: log + append to a local JSONL file. Replace for real email/CRM.
+// Leads go to RoadsideMC, which is the system that can actually act on them.
+// This used to append to data/inquiries.jsonl -- Railway's filesystem is
+// ephemeral, so that file did not survive a deploy and the write could fail
+// outright. Somebody filled in the form and nobody ever heard about it.
 async function deliverInquiry(record) {
-  console.log('[inquiry] received:', JSON.stringify(record))
+  if (!INQUIRY_ENDPOINT) {
+    // With intake unconfigured this log line is the only copy of the lead
+    // that exists anywhere, so log the whole record.
+    console.error('[inquiry] INQUIRY_ENDPOINT is not set - lead not recorded:', JSON.stringify(record))
+    throw new Error('Lead intake is not configured')
+  }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 10_000)
+
   try {
-    await mkdir(DATA_DIR, { recursive: true })
-    await appendFile(join(DATA_DIR, 'inquiries.jsonl'), JSON.stringify(record) + '\n', 'utf8')
-  } catch (err) {
-    // Non-fatal: on ephemeral hosts the filesystem may be read-only.
-    console.error('[inquiry] could not persist to disk:', err?.message)
+    const res = await fetch(INQUIRY_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...record, source: 'roadsidemc_marketing' }),
+      signal: controller.signal,
+    })
+
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '')
+      console.error('[inquiry] intake rejected the lead:', res.status, detail, JSON.stringify(record))
+      throw new Error(`Intake responded ${res.status}`)
+    }
+
+    console.log('[inquiry] recorded:', record.email)
+  } finally {
+    clearTimeout(timeout)
   }
 }
 
@@ -84,8 +109,13 @@ app.post('/api/inquiry', async (req, res) => {
     await deliverInquiry(record)
     return res.status(201).json({ ok: true })
   } catch (err) {
-    console.error('[inquiry] delivery failed:', err)
-    return res.status(500).json({ ok: false, error: 'Could not process your inquiry.' })
+    // A form that says "thanks" and drops the lead is worse than one that
+    // admits it failed, so this surfaces rather than swallowing.
+    console.error('[inquiry] delivery failed:', err?.message)
+    return res.status(502).json({
+      ok: false,
+      error: 'We could not send your enquiry just now. Please try again, or call us.',
+    })
   }
 })
 

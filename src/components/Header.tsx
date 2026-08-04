@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { NAV_LINKS } from '../data/site'
+import { NAV_LINKS, PORTAL_SIGN_IN } from '../data/site'
 
 export default function Header() {
   const [open, setOpen] = useState(false)
@@ -52,6 +52,14 @@ export default function Header() {
         </nav>
 
         <div className="flex items-center gap-3">
+          {/* Existing partners are looking for their login, not a sales call.
+              Give them it without making them scroll to the footer. */}
+          <a
+            href={PORTAL_SIGN_IN}
+            className="hidden text-sm font-medium text-ink-soft transition-colors hover:text-accent lg:inline-flex"
+          >
+            Partner sign in
+          </a>
           <a
             href="/#contact"
             onClick={(e) => {
