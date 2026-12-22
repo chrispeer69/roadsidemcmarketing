@@ -140,9 +140,9 @@ export const FAQS = [
   },
 ] as const
 
-// Contact placeholders — swap for real values before launch.
+// Public contact details.
 export const CONTACT = {
-  email: 'hello@roadsidemc.com',
+  email: 'chris@bluecollarai.online',
   phone: '(614) 633-7935',
 } as const
 
