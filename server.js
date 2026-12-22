@@ -129,6 +129,13 @@ app.post('/api/inquiry', async (req, res) => {
   }
 })
 
+// Printed QR codes and personal links (roadsidemc.com/p/<id>, /k/<id>) are served by the
+// partner portal. The bare domain belongs to this site, so hand those paths straight over.
+// The id is restricted to digits so this can never become an open redirect.
+app.get(/^\/([pk])\/(\d{1,5})\/?$/, (req, res) => {
+  res.redirect(302, `https://app.roadsidemc.com/${req.params[0]}/${req.params[1]}`)
+})
+
 app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }))
 
 // Static assets with sensible caching (hashed files are immutable).
