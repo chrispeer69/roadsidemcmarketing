@@ -143,7 +143,7 @@ export const FAQS = [
 // Contact placeholders — swap for real values before launch.
 export const CONTACT = {
   email: 'hello@roadsidemc.com',
-  phone: '(614) 555-0100',
+  phone: '(614) 633-7935',
 } as const
 
 export const ROLE_OPTIONS = [
